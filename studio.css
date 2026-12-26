@@ -226,3 +226,52 @@ textarea:focus{outline:2px solid #9d78ee}.prompt{padding:18px;background:#f7f4ff
 @media(max-width:410px){.rowtop .group button{min-width:30px}.rowtop .group{padding-inline:0}#title{max-width:22vw}#heading{left:52%}.brand{gap:0}}
 @media(max-width:345px){#heading{left:52%}#title{max-width:19vw}#zoom button{min-width:28px}.footright .card{min-width:33px}}
 
+
+/* Animation studio */
+#animate{color:#a6417b;background:#fff0f7}
+@media(min-width:1201px) and (max-width:1390px){header{gap:12px}header nav,header .actions{gap:5px}header button{padding-inline:8px}header .separator{display:none}}
+@media(max-width:1100px){header #effects span,header .actions button:not(.primary) span{display:none}#effects{padding:0}header .separator{display:none}}
+@media(max-width:990px){header #photo span,header .primary span{display:none}header .primary,header #photo{padding:0}}
+@media(max-width:850px){header .brand span{display:none}}
+@media(max-width:760px){header #start span,header #outlines span{display:none}header #start,header #outlines{padding:0}}
+@media(max-width:480px){header button,header .primary{min-width:35px}nav,.actions{gap:1px}header #animate{padding:0}}
+@media(max-width:370px){header button,header .primary{min-width:30px}header .brand img{width:26px;height:26px}header{padding-inline:5px}}
+dialog.movieDialog{width:min(1000px,95vw)}
+.cinema{display:grid;grid-template-columns:minmax(0,1.78fr) minmax(325px,1fr);gap:24px;align-items:center}
+.filmstage{min-width:0;gap:10px}
+.filmFrame{display:grid;place-items:center;padding:10px;border-radius:17px;background:#f3effb;overflow:hidden}
+#mov,#movResult video,#movResult img{display:block;width:auto;height:auto;max-width:100%;max-height:53vh;object-fit:contain;border-radius:5px;box-shadow:0 1px 6px #36235713}
+#mov.interactive{cursor:crosshair;touch-action:none}
+#movResult{min-width:0;max-width:100%}
+.moviebar{flex-wrap:nowrap;width:100%}
+.moviebar input{flex:1;min-width:0}
+#movPlay{color:#764bce;border-radius:50%}
+#timecode,.movieBadge{color:#7050bb;font-size:.88rem;font-weight:680;font-variant-numeric:tabular-nums}
+.movieBadge{background:#f2edff;border-radius:14px;padding:4px 10px}
+#filmHelp,#content .movNote{font-size:.88rem;text-align:center;color:var(--muted);line-height:1.42}
+#filmHelp{min-height:2.84em}
+.movChoices{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.movChoices button{padding-inline:10px;justify-content:flex-start;gap:7px;font-size:.88rem;border:1.5px solid transparent}
+.movChoices .active{border-color:#9572ed;background:#f1ebff;color:#653fba}
+.movChoices svg{height:18px;width:18px}
+.movChoices button:nth-child(odd):last-child{grid-column:span 2}
+.movieSave{flex-wrap:nowrap}
+#movFormat{width:95px;font-size:.91rem;padding-left:13px;font-weight:600}
+.movExport progress{width:100%;accent-color:#8050d6}
+@media(max-width:790px){
+ .cinema{display:flex;flex-flow:column;gap:12px;align-items:stretch}
+ #mov,#movResult video,#movResult img{max-height:35vh}
+ .movChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .movChoices button:nth-child(odd):last-child{grid-column:auto}
+ #filmHelp{min-height:0}
+ .movieDialog #content{padding:14px}
+}
+@media(max-width:535px){
+ .movChoices{grid-template-columns:1fr 1fr;gap:6px}
+ .movChoices button{font-size:.82rem;gap:4px;padding-inline:6px;min-height:40px}
+ .filmFrame{padding:5px}
+ #mov,#movResult video,#movResult img{max-height:31vh}
+ .movTools{gap:9px}
+ .movTools .movNote{display:none}
+}
+@media(max-height:650px) and (min-width:791px){.movChoices button{min-height:38px}.movTools{gap:9px}.movTools .movNote{display:none}}

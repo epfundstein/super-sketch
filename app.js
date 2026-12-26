@@ -114,7 +114,7 @@ async function transition(fn){
   try{finishStroke();if(await save()===false)return;await fn()}catch(e){failure(e.message||'Please try again.')}finally{switching=false}
 }
 function failure(message){dialog('Couldn’t open that', '<p>'+esc(message)+'</p>'+btn('dismiss','OK'));on('dismiss',closeModal)}
-function fresh(title,w,h,source=null,pad=0,kind='outline',opacity=48,ref=null,paper='#ffffff'){
+function fresh(title,w,h,source=null,pad=0,kind='outline',opacity=48,ref=null,paper='#ffffff',template=''){
   return transition(async()=>{
     let paint=layer('Paint',make(w,h)),layers=[paint]
     if(source){
@@ -123,7 +123,7 @@ function fresh(title,w,h,source=null,pad=0,kind='outline',opacity=48,ref=null,pa
       const guide=layer(kind==='meadow'?'Fox in Bloom':kind==='photo'?'Photo':'Drawing guide',c,{opacity,mode:over?'multiply':'source-over',locked:true,guide:true})
       if(over)layers.push(guide);else layers.unshift(guide)
     }
-    adopt({id:id(),title,layers,index:layers.indexOf(paint),paper,reference:ref},w,h)
+    adopt({id:id(),title,template,layers,index:layers.indexOf(paint),paper,reference:ref},w,h)
   })
 }
 const modes={'source-over':'Normal',multiply:'Multiply',screen:'Screen',overlay:'Overlay','soft-light':'Soft light','color-burn':'Color burn',darken:'Darken',lighten:'Lighten'}
@@ -136,11 +136,11 @@ async function restore(data,copy=false){
     let c=make(w,h);ctx(c).drawImage(await imageFrom(l.src),0,0,w,h)
     result.push(layer(String(l.name).slice(0,60),c,{opacity:clamp(+l.opacity||0,0,100),mode:Object.hasOwn(modes,l.mode)?l.mode:'source-over',locked:!!l.locked,visible:!!l.visible,guide:!!l.guide,effect:safeFilter(l.effect),cached:l.src}))
   }
-  adopt({id:copy?id():data.id,title:String(title).slice(0,60),index:result[index]?+index:0,layers:result,reference:/^data:image\/(jpeg|png|webp);base64,/.test(reference)?reference:null,paper:/^#[0-9a-f]{6}$/i.test(paper)?paper:'#ffffff'},w,h,copy)
+  adopt({id:copy?id():data.id,title:String(title).slice(0,60),template:typeof data.template==='string'?data.template.slice(0,25):'',index:result[index]?+index:0,layers:result,reference:/^data:image\/(jpeg|png|webp);base64,/.test(reference)?reference:null,paper:/^#[0-9a-f]{6}$/i.test(paper)?paper:'#ffffff'},w,h,copy)
 }
 async function starter(){
   const img=await imageFrom('meadow.webp')
-  await fresh('Fox in Bloom',2160,1440,img,.044,'meadow',100)
+  await fresh('Fox in Bloom',2160,1440,img,.044,'meadow',100,null,'#ffffff','meadow')
 }
 on('rename',()=>nameBox('Name your artwork',art.title,n=>{art.title=n;syncTitle();dirty()}))
 on('undo',()=>step(false));on('redo',()=>step(true))
@@ -371,7 +371,7 @@ function library(filter='All'){
     let [f,n]=items[i];if(f==='meadow'){starter();return}
     try{
       let img=await imageFrom(''+f+'.webp'),study=i<4
-      await fresh(n,study?2160:1728,study?1440:1728,img,study?.017:.068,'outline',study?97:43)
+      await fresh(n,study?2160:1728,study?1440:1728,img,study?.017:.068,'outline',study?97:43,null,'#ffffff',f)
     }catch(err){failure(err.message)}
   })
 }
@@ -528,8 +528,9 @@ function download(blob,name){
 function exportArt(){
   let name=art.title.replace(/[^a-zA-Z0-9_ .-]/g,'').trim()||'My sketch'
   const share=!!navigator.canShare
-  dialog('Export artwork','<img class="previewpic" src="'+thumb(surface,730)+'" alt="Export preview"><p>'+esc(art.title)+' · '+W+' × '+H+' px</p>'+btn('png','Save PNG','Download','primary')+(share?btn('share','Share or save to Photos','Share'):'')+btn('source','Save editable project','FileDown')+'<p>PNG includes every visible layer. The project keeps your layers and any original reference photo. Open it again from My art.</p>')
+  dialog('Export artwork','<img class="previewpic" src="'+thumb(surface,730)+'" alt="Export preview"><p>'+esc(art.title)+' · '+W+' × '+H+' px</p>'+btn('png','Save PNG','Download','primary')+(share?btn('share','Share or save to Photos','Share'):'')+btn('film','Animate · 5 seconds','PlayFilm')+btn('source','Save editable project','FileDown')+'<p>PNG includes every visible layer. The project keeps your layers and any original reference photo. Open it again from My art.</p>')
   let ready=new Promise(res=>surface.toBlob(res,'image/png'))
+  on('film',()=>openMovie())
   on('png',async()=>{let blob=await ready;if(blob){download(blob,name+'.png');closeModal()}else failure('Please try exporting again.')})
   on('source',()=>{download(new Blob([JSON.stringify(serialize())],{type:'application/json'}),name+'.supersketch');closeModal()})
   if(share)on('share',async()=>{
