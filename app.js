@@ -192,12 +192,12 @@ function pinch(){
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(10,Math.hypot(b.x-a.x,b.y-a.y))}
 }
 function cursor(e){
-  if(e.pointerType==='touch'||hand||picking||!art||e.target!==surface&&!(stroke||e.target===space))return ring.hidden=true
+  if(e.pointerType==='touch'||tool==='blend'&&(stroke||e.buttons)||hand||picking||!art||e.target!==surface&&!(stroke||e.target===space))return ring.hidden=true
   let pt=point(e)
   if(pt.x<0||pt.y<0||pt.x>=W||pt.y>=H)return ring.hidden=true
   ring.hidden=false
   let side=Math.max(4,tools[tool].size*view.scale)
-  ring.style.cssText='left:'+e.clientX+'px;top:'+(e.clientY-space.getBoundingClientRect().top)+'px;width:'+side+'px;height:'+side+'px'
+  ring.style.cssText='left:'+e.clientX+'px;top:'+(e.clientY-space.getBoundingClientRect().top)+'px;width:'+side+'px;height:'+side+'px'+(tool==='blend'?';border:1px dashed #9272d7aa;box-shadow:none':'')
 }
 function chooseAt(pt){
   let data=screen.getImageData(Math.floor(pt.x),Math.floor(pt.y),1,1).data
@@ -216,6 +216,7 @@ space.onpointerdown=e=>{
   const pt=point(e)
   if(pt.x<0||pt.y<0||pt.x>=W||pt.y>=H||e.target!==surface)return
   drawingId=e.pointerId
+  if(tool==='blend')ring.hidden=true
   if(picking||tool==='fill')pendingTap=pt
   else startStroke(pt,e.button===5?'erase':tool)
 }

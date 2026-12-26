@@ -94,7 +94,6 @@ function tip(type,col,size){
     }else if(type==='pastel')a=clamp((.99-r)*6)*noise**2*.86
     else if(type==='pencil')a=clamp((1-r)*1.4)*(.1+.66*noise)
     else if(type==='oil')a=clamp((1-r)*5)*(.22+bristles[x]*.78)
-    else if(type==='blend')a=clamp((1-r)*1.55)**1.6
     else a=clamp(1-r*r)**3*.15
     p[i]=R;p[i+1]=G;p[i+2]=B;p[i+3]=clamp(a)*255
   }
@@ -137,22 +136,116 @@ function startStroke(pt,brush){
   if(l.effect){toast('Choose a paint layer in Layers to draw');return}
   if(!l.visible||l.locked||!l.opacity){toast('Choose a visible, unlocked paint layer in Layers');return}
   if(brush==='fill'){flood(pt);return}
-  stroke={last:pt,from:pt,rect:null,part:null,brush,s,opacity:t.opacity/100,l,random:seeded(Date.now()),shape:['line','oval','rect'].includes(brush),prev:null}
+  stroke={last:pt,from:pt,rect:null,part:null,brush,s,opacity:t.opacity/100,l,random:seeded(Date.now()),shape:['line','oval','rect'].includes(brush)}
   const bg=ctx(back);bg.clearRect(0,0,W,H);bg.drawImage(l.canvas,0,0)
+  if(brush==='blend'){mixPad=blendBrush();mixPad.dabAt(pt.x,pt.y,s*pt.p,0);return}
   const g=ctx(buffer);g.clearRect(0,0,W,H)
   let col=brush==='shadow'?'#423055':brush==='light'?'#fff5d4':color
   g.fillStyle=g.strokeStyle=col
   stamp=tip(brush,col,s)
-  if(brush==='blend')mixPad=make(s,s)
   drawSegment(pt,true);flush()
 }
-function blendDab(x,y,s){
-  const g=ctx(mixPad),dest=ctx(stroke.l.canvas),prev=stroke.prev||{x,y}
-  g.clearRect(0,0,s,s)
-  g.drawImage(stroke.l.canvas,prev.x-s/2,prev.y-s/2,s,s,0,0,s,s)
-  g.globalCompositeOperation='destination-in';g.drawImage(stamp,0,0,s,s);g.globalCompositeOperation='source-over'
-  dest.save();dest.globalAlpha=stroke.opacity*.72;dest.drawImage(mixPad,x-s/2,y-s/2);dest.restore()
-  stroke.prev={x,y}
+// Work in linear light with color premultiplied by coverage. Transparent pixels
+// carry no pigment. A blend replaces a fraction of the sample instead of
+// stamping a translucent copy over it, so repeated passes cannot build opacity.
+const blendLinear=Float32Array.from({length:256},(_,n)=>{
+  const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+})
+const blendDisplay=Uint8ClampedArray.from({length:16385},(_,n)=>{
+  const v=n/16384;return 255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)
+})
+function blendBrush(){
+  // Read only touched tiles. Keep them in floating point across input events
+  // and round once when displaying, without feeding display errors back in.
+  const tiles=new Map(),pending=new Set(),size=96,cols=Math.ceil(W/size)
+  let red=0,green=0,blue=0,alpha=0
+  function tile(x,y){
+    let id=y*cols+x,cell=tiles.get(id)
+    if(cell)return cell
+    const left=x*size,top=y*size,width=Math.min(size,W-left),height=Math.min(size,H-top)
+    const img=ctx(back).getImageData(left,top,width,height),a=img.data,f=new Float32Array(a.length)
+    for(let i=0;i<f.length;i+=4){
+      const opacity=a[i+3]/255
+      f[i]=blendLinear[a[i]]*opacity;f[i+1]=blendLinear[a[i+1]]*opacity
+      f[i+2]=blendLinear[a[i+2]]*opacity;f[i+3]=opacity
+    }
+    cell={left,top,width,height,img,f,changed:null};tiles.set(id,cell)
+    return cell
+  }
+  function dabAt(x,y,diameter,travel){
+    const radius=Math.max(1.25,diameter/2),inv=1/(radius*radius)
+    const l=Math.max(0,Math.floor(x-radius)),r=Math.min(W,Math.ceil(x+radius))
+    const t=Math.max(0,Math.floor(y-radius)),b=Math.min(H,Math.ceil(y+radius))
+    if(r<=l||b<=t){alpha=red=blue=green=0;return}
+    let R=0,G=0,B=0,A=0,sum=0
+    const patches=[]
+    for(let j=Math.floor(t/size);j*size<b;j++)for(let i=Math.floor(l/size);i*size<r;i++){
+      const c=tile(i,j),{left,top,width,height,f}=c
+      const x0=Math.max(left,l),x1=Math.min(left+width,r),y0=Math.max(top,t),y1=Math.min(top+height,b)
+      patches.push({c,x0,x1,y0,y1})
+      for(let v=y0;v<y1;v++){
+        let row=1-(v+.5-y)**2*inv,k=((v-top)*width+x0-left)*4
+        for(let u=x0;u<x1;u++,k+=4){
+          let w=row-(u+.5-x)**2*inv
+          if(w<=0)continue
+          w*=w
+          sum+=w;R+=f[k]*w;G+=f[k+1]*w;B+=f[k+2]*w;A+=f[k+3]*w
+        }
+      }
+    }
+    if(!sum)return
+    const d=travel/radius,pickup=alpha<1/510?1:1-Math.exp(-2.45*d)
+    red+=(R/sum-red)*pickup;green+=(G/sum-green)*pickup
+    blue+=(B/sum-blue)*pickup;alpha+=(A/sum-alpha)*pickup
+    if(!travel||!A&&alpha<1/510)return
+    // Distance-based strength gives consistent softness even when the Pencil
+    // sends many coalesced samples. A stationary tap picks up color only.
+    const amount=1-Math.exp(-3.5*stroke.opacity*d)
+    let touched=false
+    for(const {c,x0,x1,y0,y1} of patches){
+      const {left,top,width,f}=c
+      let changed=false
+      for(let v=y0;v<y1;v++){
+        let row=1-(v+.5-y)**2*inv,k=((v-top)*width+x0-left)*4
+        for(let u=x0;u<x1;u++,k+=4){
+          let w=row-(u+.5-x)**2*inv
+          if(w<=0)continue
+          const dr=red-f[k],dg=green-f[k+1],db=blue-f[k+2],da=alpha-f[k+3]
+          if(Math.abs(dr)+Math.abs(dg)+Math.abs(db)+Math.abs(da)<1e-7)continue
+          w*=w*amount
+          f[k]+=dr*w;f[k+1]+=dg*w;f[k+2]+=db*w;f[k+3]+=da*w
+          changed=true
+        }
+      }
+      if(changed){
+        touched=true;pending.add(c)
+        c.changed=union(c.changed,[x0,y0,x1-x0,y1-y0])
+      }
+    }
+    if(touched){
+      const rect=[l,t,r-l,b-t]
+      stroke.rect=union(stroke.rect,rect);stroke.part=union(stroke.part,rect)
+    }
+  }
+  function paint(dest){
+    for(const c of pending){
+      const [x,y,w,h]=c.changed,{width,top,left,img,f}=c,a=img.data
+      for(let v=y-top;v<y-top+h;v++){
+        let k=(v*width+x-left)*4
+        for(let m=k+4*w;k<m;k+=4){
+          const opacity=f[k+3],s=opacity>0?16384/opacity:0
+          a[k]=blendDisplay[Math.min(16384,Math.round(f[k]*s))]
+          a[k+1]=blendDisplay[Math.min(16384,Math.round(f[k+1]*s))]
+          a[k+2]=blendDisplay[Math.min(16384,Math.round(f[k+2]*s))]
+          a[k+3]=Math.round(opacity*255)
+        }
+      }
+      dest.putImageData(img,left,top,x-left,y-top,w,h)
+      c.changed=null
+    }
+    pending.clear()
+  }
+  return {dabAt,paint}
 }
 function drawSegment(to,initial=false){
   let t=stroke,{brush:b,s,last:p}=t,g=ctx(buffer)
@@ -174,7 +267,7 @@ function drawSegment(to,initial=false){
     for(let i=1;i<=count;i++){
       let u=i/count,x=p.x+(to.x-p.x)*u,y=p.y+(to.y-p.y)*u,k=p.p+(to.p-p.p)*u
       let diameter=Math.max(1,s*k)
-      if(b==='blend'){blendDab(x,y,s);continue}
+      if(b==='blend'){mixPad.dabAt(x,y,diameter,n/count);continue}
       if(b==='ink'||b==='erase'){
         if(i===1){g.beginPath();g.moveTo(p.x,p.y);g.lineTo(to.x,to.y);g.lineCap='round';g.lineWidth=Math.max(1,(p.p+to.p)*s/2);g.stroke()}
         if(i<count)continue
@@ -182,7 +275,8 @@ function drawSegment(to,initial=false){
       dab(g,b,x,y,diameter,stamp,t.random,to.tilt)
       if(prefs.mirror)dab(g,b,W-x,y,diameter,stamp,t.random,to.tilt)
     }
-    if(prefs.mirror&&b!=='blend')r=union(r,[W-r[0]-r[2],r[1],r[2],r[3]])
+    if(b==='blend'){t.last=to;return}
+    if(prefs.mirror)r=union(r,[W-r[0]-r[2],r[1],r[2],r[3]])
   }
   t.last=to;t.rect=union(t.rect,r);t.part=union(t.part,r)
 }
@@ -190,7 +284,8 @@ function flush(){
   let t=stroke;if(!t||!t.part)return
   let d=ctx(t.l.canvas),r=t.part;t.part=null
   if(!r[2]||!r[3])return
-  if(t.brush!=='blend'){
+  if(t.brush==='blend')mixPad.paint(d)
+  else{
     d.clearRect(...r);d.drawImage(back,...r,...r);d.save()
     d.globalCompositeOperation=({erase:'destination-out',shadow:'multiply',light:'screen'})[t.brush]||'source-over'
     d.globalAlpha=t.opacity;d.drawImage(buffer,...r,...r);d.restore()
