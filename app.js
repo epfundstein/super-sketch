@@ -134,7 +134,7 @@ async function restore(data,copy=false){
   for(const l of layers){
     if(!/^data:image\/png;base64,/.test(l.src))throw Error('The layer data is incomplete.')
     let c=make(w,h);ctx(c).drawImage(await imageFrom(l.src),0,0,w,h)
-    result.push(layer(String(l.name).slice(0,60),c,{opacity:clamp(+l.opacity||0,0,100),mode:Object.hasOwn(modes,l.mode)?l.mode:'source-over',locked:!!l.locked,visible:!!l.visible,guide:!!l.guide,cached:l.src}))
+    result.push(layer(String(l.name).slice(0,60),c,{opacity:clamp(+l.opacity||0,0,100),mode:Object.hasOwn(modes,l.mode)?l.mode:'source-over',locked:!!l.locked,visible:!!l.visible,guide:!!l.guide,effect:safeFilter(l.effect),cached:l.src}))
   }
   adopt({id:copy?id():data.id,title:String(title).slice(0,60),index:result[index]?+index:0,layers:result,reference:/^data:image\/(jpeg|png|webp);base64,/.test(reference)?reference:null,paper:/^#[0-9a-f]{6}$/i.test(paper)?paper:'#ffffff'},w,h,copy)
 }
@@ -182,7 +182,7 @@ window.addEventListener('resize',()=>{fit();if(!$('floating').hidden)positionRef
 space.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-100,100)*.003),e.clientX,e.clientY)},{passive:false})
 space.oncontextmenu=e=>e.preventDefault()
 const pointers=new Map()
-let drawingId=null,penDown=false,drag=null,gesture=null,pendingTap=null,spacebar=false
+let hinting=false,hit=null,drawingId=null,penDown=false,drag=null,gesture=null,pendingTap=null,spacebar=false
 function point(e){
   let r=paper.getBoundingClientRect(),pen=e.pointerType==='pen'&&prefs.pressure
   return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H,p:pen?clamp(.12+1.14*(e.pressure||.3)**.72,.13,1.28):1,tilt:pen?clamp(Math.hypot(e.tiltX||0,e.tiltY||0)/70):0}
@@ -208,7 +208,8 @@ space.onpointerdown=e=>{
   e.preventDefault();hideInspector();space.setPointerCapture(e.pointerId)
   if(e.pointerType==='pen'){finishStroke(true);pointers.clear();drag=null;gesture=null;pendingTap=null;penDown=true}
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
-  if(pointers.size>=2){finishStroke(true);pendingTap=null;drag=null;drawingId=null;gesture=pinch();return}
+  if(pointers.size>=2){if(hinting)endHint();finishStroke(true);pendingTap=null;drag=null;drawingId=null;gesture=pinch();return}
+  if(hinting&&e.target===surface){hit=e.pointerId;markSpot(e);return}
   if(hand||spacebar||e.button===1||prefs.pen&&e.pointerType==='touch'){
     drag={x:e.clientX-view.x,y:e.clientY-view.y};return
   }
@@ -219,6 +220,7 @@ space.onpointerdown=e=>{
   else startStroke(pt,e.button===5?'erase':tool)
 }
 space.onpointermove=e=>{
+  if(hinting&&hit===e.pointerId){markSpot(e);return}
   cursor(e)
   if(!pointers.has(e.pointerId))return
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -239,6 +241,7 @@ space.onpointermove=e=>{
 function release(e){
   if(e.pointerType==='pen')penDown=false
   pointers.delete(e.pointerId)
+  if(hinting&&hit===e.pointerId){hit=null;if(e.type==='pointerup')hintAt(e);else endHint();return}
   if(pointers.size<2)gesture=null
   if(e.pointerId===drawingId){
     let ok=e.type==='pointerup'
@@ -346,7 +349,7 @@ function settings(){
   on('getHelp',help)
 }
 function help(){
-  dialog('Studio tips','<div class="line"><img src="icon.png" alt="" width="66" height="66" style="border-radius:16px"><div class="grow"><h3>Super Sketch</h3><p>Tap any brush twice to explore its settings.</p></div></div><hr><h3>Move around</h3><p>Pinch to zoom. Drag with two fingers to move. Tap the percentage to fit the whole canvas. Use the corner icon to hide the controls.</p><h3>Build up a painting</h3><p>Start with pale washes, lifting your brush between passes. Choose Blend to pull one color into another on the same layer. Try Shade and Highlight under More tools. For delicate shadows, paint on a new Multiply layer.</p><h3>Trace or paint</h3><p>Choose Outlines for ready-made studies or Import photo for your own. Use Guide to fade or hide the original and Layers to protect the marks you want to keep.</p><h3>Keep your work</h3><p>My art lives in this browser on this device. Clearing website data removes it. Export a project for an editable backup or a PNG for a finished picture.</p>'+btn('goSettings','Studio settings','Settings'))
+  dialog('Studio tips','<div class="line"><img src="icon.png" alt="" width="66" height="66" style="border-radius:16px"><div class="grow"><h3>Super Sketch</h3><p>Tap any brush twice to explore its settings.</p></div></div><hr><h3>Move around</h3><p>Pinch to zoom. Drag with two fingers to move. Tap the percentage to fit the whole canvas. Use the corner icon to hide the controls.</p><h3>Build up a painting</h3><p>Start with pale washes, lifting your brush between passes. Choose Blend to pull one color into another on the same layer. Try Shade and Highlight under More tools. For delicate shadows, paint on a new Multiply layer.</p><h3>Trace or paint</h3><p>Choose Outlines for ready-made studies or Import photo for your own. Use Guide to fade or hide the original and Layers to protect the marks you want to keep.</p><h3>Try something new</h3><p>Tap Hint and touch any part of your picture for a suggestion. Open Learn to practice shading, fur, flowers and more in short steps.</p><h3>Keep your work</h3><p>My art lives in this browser on this device. Clearing website data removes it. Export a project for an editable backup or a PNG for a finished picture.</p>'+btn('goSettings','Studio settings','Settings'))
   on('goSettings',settings)
 }
 on('settings',settings);on('help',help)
@@ -491,6 +494,10 @@ function layerPanel(){
   on('clearLayer',()=>ask('Clear layer?','This removes the marks on “'+l.name+'”. You can undo it.','Clear',()=>{savePixels(l,full(),l.canvas);ctx(l.canvas).clearRect(...full());render()}))
   on('removeLayer',()=>ask('Delete layer?','Remove “'+l.name+'” from this artwork?','Delete',()=>change(()=>{art.layers.splice(idx,1);art.index=Math.min(idx,n-2)},W*H*4)))
   $('mode').onchange=e=>change(()=>l.mode=e.target.value)
+  if(l.effect){
+    $('mode').parentElement.hidden=true
+    $('clearLayer').disabled=true
+  }
   let before=snapshot(),ok=false
   slide('layerOpacity',v=>{if(!ok)record(before);ok=true;l.opacity=v;render();dirty()
     $('layerList').querySelector('.selected small').textContent=modes[l.mode]+' · '+v+'%'})
@@ -535,6 +542,7 @@ function exportArt(){
 on('export',exportArt)
 window.addEventListener('keydown',e=>{
   if(sheet.open||!art||stroke)return
+  if(hinting)endHint()
   let k=e.key.toLowerCase()
   if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();step(e.shiftKey);return}
   if((e.metaKey||e.ctrlKey)&&k==='s'){e.preventDefault();exportArt();return}
@@ -545,6 +553,7 @@ window.addEventListener('keydown',e=>{
   if(k==='0')fit()
   if(k==='+'||k==='=')zoom(1.25)
   if(k==='-')zoom(.8)
+  if(k==='?')startHint()
   let name={w:'water',p:'pencil',e:'erase',b:'blend',i:'ink',m:'marker',a:'air'}[k]
   if(name)setTool(name)
   if(k==='['||k===']'){tools[tool].size=clamp(tools[tool].size+(k==='['?-3:3),1,+$('size').max);refresh()}
@@ -556,6 +565,6 @@ async function init(){
   if(key){try{let data=await readArt(key);if(data){await restore(data);return}}catch{}}
   await starter()
 }
-init().catch(e=>failure(e.message))
+window.addEventListener('DOMContentLoaded',()=>init().catch(e=>failure(e.message)))
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})

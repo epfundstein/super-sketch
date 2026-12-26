@@ -34,6 +34,7 @@ function render(rect=full()){
   if(!art||!rect[2]||!rect[3])return
   screen.save();screen.fillStyle=art.paper;screen.fillRect(...rect)
   for(const l of art.layers)if(l.visible&&l.opacity>0){
+    if(l.effect){adjustPixels(screen,rect,l.effect,l.opacity/100);continue}
     screen.globalAlpha=l.opacity/100;screen.globalCompositeOperation=l.mode
     screen.drawImage(l.canvas,...rect,...rect)
   }
@@ -133,6 +134,7 @@ function showStroke(c,b,col,size,opacity){
 }
 function startStroke(pt,brush){
   let l=active(),t=tools[brush],s=t.size
+  if(l.effect){toast('Choose a paint layer in Layers to draw');return}
   if(!l.visible||l.locked||!l.opacity){toast('Choose a visible, unlocked paint layer in Layers');return}
   if(brush==='fill'){flood(pt);return}
   stroke={last:pt,from:pt,rect:null,part:null,brush,s,opacity:t.opacity/100,l,random:seeded(Date.now()),shape:['line','oval','rect'].includes(brush),prev:null}
