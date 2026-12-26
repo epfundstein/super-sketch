@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f1fc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Super Sketch">
+<meta name="robots" content="noindex,nofollow"><link rel="manifest" href="manifest.webmanifest"><title>Super Sketch · Art Studio</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="touch.png">
+<link rel="stylesheet" href="studio.css"><link rel="preload" href="meadow.webp" as="image">
+</head><body>
+<header>
+  <div class="brand"><img width="43" height="43" src="icon.png" alt=""><span>Super <b>Sketch</b></span></div>
+  <div class="separator"></div>
+  <nav>
+    <button id="start" aria-label="New canvas"><i data-i="Plus"></i><span>New</span></button>
+    <button id="outlines" aria-label="Outlines and studies"><i data-i="BookOpen"></i><span>Outlines</span></button>
+    <button id="photo" aria-label="Import photo"><i data-i="ImagePlus"></i><span>Import photo</span></button>
+  </nav>
+  <div class="actions">
+    <button id="gallery" aria-label="My art"><i data-i="LayoutGrid"></i><span>My art</span></button>
+    <button id="export" class="primary" aria-label="Export"><i data-i="Share"></i><span>Export</span></button>
+  </div>
+</header>
+<main>
+  <div id="workspace">
+    <div id="paper"><canvas id="surface" aria-label="Drawing canvas"></canvas><div id="axis"></div></div>
+    <div id="ring" hidden></div>
+  </div>
+  <section class="rowtop">
+    <div class="group card"><button id="undo" aria-label="Undo" title="Undo" disabled><i data-i="Undo2"></i></button><button id="redo" title="Redo" aria-label="Redo" disabled><i data-i="Redo2"></i></button></div>
+    <div id="heading"><button id="rename" aria-label="Rename artwork"><span id="title">Fox in Bloom</span><i data-i="ChevronDown"></i></button><div id="saved" role="status" title="Saved here"></div></div>
+    <div class="topright">
+      <button id="layers" class="card" aria-label="Layers"><i data-i="Layers"></i><span>Layers</span></button>
+      <button id="focus" class="card" aria-label="Focus mode" title="Focus mode"><i data-i="Maximize"></i></button>
+    </div>
+  </section>
+  <aside class="rail card" aria-label="Drawing tools" id="rail"></aside>
+  <aside id="inspector">
+    <div class="card" id="brushcard">
+      <button id="brush" aria-label="Brush settings"><span id="brushname">Watercolor</span><i data-i="ChevronDown"></i></button>
+      <canvas width="460" height="132" id="preview" title="Brush preview"></canvas>
+      <label class="slider" id="sizelabel"><span id="sizekey">Size</span><output id="sizeval"></output><input type="range" id="size" min="1" max="160" aria-label="Brush size"></label>
+      <label class="slider"><span>Opacity</span><output id="alphaval"></output><input type="range" id="alpha" min="1" max="100" aria-label="Brush opacity"></label>
+    </div>
+    <div class="card" id="palcard">
+      <div class="palhead"><button id="palette">Colors<i data-i="ChevronDown"></i></button><button id="sample" aria-label="Eyedropper" title="Pick from canvas"><i data-i="Pipette"></i></button></div>
+      <div id="swatches"></div>
+      <button id="mix"><span class="wheel"></span>More colors</button>
+    </div>
+  </aside>
+  <div class="footleft">
+    <button class="card" id="settings" aria-label="Studio settings" title="Studio settings"><i data-i="Settings"></i></button>
+    <button id="help" aria-label="Help" class="card" title="Studio tips"><i data-i="CircleHelp"></i></button>
+  </div>
+  <div id="zoom" class="card group">
+    <button id="minus" aria-label="Zoom out"><i data-i="Minus"></i></button>
+    <button id="percent" title="Fit to screen">100%</button>
+    <button id="plus" aria-label="Zoom in"><i data-i="Plus"></i></button>
+    <div class="separator"></div>
+    <button id="pan" aria-label="Move canvas" title="Move canvas"><i data-i="Hand"></i></button>
+    <button id="fit" aria-label="Fit canvas" title="Fit canvas"><i data-i="Scan"></i></button>
+  </div>
+  <div class="footright"><button class="card" id="guide" aria-label="Adjust guide"><i data-i="SlidersHorizontal"></i>Guide</button><button id="quick" class="card" aria-label="Brush and colors"><i data-i="Palette"></i></button></div>
+  <button id="exit" class="card" aria-label="Exit focus mode"><i data-i="Minimize"></i></button>
+  <div id="floating" hidden><div><button id="refsize" aria-label="Resize reference"><i data-i="Expand"></i></button><i data-i="GripHorizontal"></i><button id="refclose" aria-label="Close reference"><i data-i="X"></i></button></div><img id="reference" alt="Photo reference"></div>
+  <div id="toast" role="status"></div>
+</main>
+<dialog id="modal"><div class="modalhead"><h2 id="modalname"></h2><button id="close" aria-label="Close"><i data-i="X"></i></button></div><div id="content"></div></dialog>
+<input id="file" type="file" accept="image/*" hidden><input id="project" type="file" accept=".supersketch,application/json" hidden>
+<script src="icons.js"></script><script src="tools.js"></script><script src="photo.js"></script>
+<script src="paint.js"></script><script src="app.js"></script>
+</body></html>

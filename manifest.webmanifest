@@ -1,0 +1,21 @@
+{
+  "name": "Super Sketch",
+  "short_name": "Super Sketch",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f1fc",
+  "theme_color": "#f4f1fc",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "touch.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
