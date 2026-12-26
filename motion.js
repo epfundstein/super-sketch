@@ -12,7 +12,7 @@ const SketchMovie=(()=>{
   }
   function match(a,w,h){
     const k=a.template||Object.keys(rigs).find(k=>rigs[k][4]===a.title)
-    if(!Object.hasOwn(rigs,k)||!a.layers.some(l=>l.guide&&l.visible&&l.opacity>0))return ''
+    if(!Object.hasOwn(rigs,k)||!a.template&&!a.layers.some(l=>l.guide))return ''
     return (rigs[k][1]===900?w===2160&&h===1440:w===1728&&h===1728)?k:''
   }
   // Rebuild the newly exposed background from the artist's colors at the edge.
@@ -149,13 +149,13 @@ const SketchMovie=(()=>{
       a:[368,258,2.22],b:[471,230,1.19],c:[113,342,2.47],o:[308,235],travel:[408,-202]
     }
     const body=piece(d.body),arm=piece(d.arm),far=piece(d.far),tail=piece(d.tail)
-    const whole=plate(reef?'M61 304 C216 122 370 -5 568 105 Q637 17 759 44 Q822 154 635 215 C824 179 940 504 749 363 Q648 286 604 297 Q537 362 390 384 C349 456 88 626 28 598 Q-22 580 188 361 Q164 381 156 343 Q-32 511 3 358 Q33 324 78 310Z':d.body+' '+d.arm+' '+d.far+' '+d.tail+' M166 487 L226 406 L286 441 L185 513 L165 508Z',reef?11:8)
+    const whole=plate(reef?'M61 304 C216 122 370 -5 568 105 Q637 17 759 44 Q822 154 635 215 C824 179 940 504 749 363 Q648 286 604 297 Q537 362 390 384 C349 456 88 626 28 598 Q-22 580 188 361 Q164 381 156 343 Q-32 511 3 358 Q33 324 78 310Z':d.body+' '+d.arm+' '+d.far+' '+d.tail+' M149 488 L220 397 L288 445 L185 523 L161 516Z M69 307 L144 186 L244 171 L129 306Z',reef?11:13)
     return (g,t,p)=>{
-      g.save();g.setTransform(...xf);whole(g);g.restore()
+      g.save();g.transform(...xf);whole(g);g.restore()
       let f=ease((t-.007)*1.005),phase=t*tau*(2.28+.6*p)
       const push=sin(phase-.66)*.73+.27*sin(phase*2+.3)
       waterLight(g,w,h,t,p)
-      g.save();g.setTransform(...xf)
+      g.save();g.transform(...xf)
       const dist=f*(.635+.49*p),size=1/(1+dist*1.7)
       const [x,y]=d.o
       g.translate(x+d.travel[0]*dist,y+d.travel[1]*dist+10*sin(phase)*p)
@@ -496,7 +496,7 @@ const SketchMovie=(()=>{
     const supportsMP4=!!(window.VideoEncoder&&window.VideoFrame)
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
     let mode=rig||'butterfly',scene,selection={},phase='',userStroke=null,power=.94,loop=0,t=0,started=0,format=supportsMP4?'mp4':'gif',working=false,stopped=false,resultURL='',done=false
-    dialog('Animate artwork','<div class="cinema"><div class="stack filmstage"><div class="filmFrame"><canvas aria-label="Animation preview" id="mov"></canvas><div id="movResult" hidden></div></div><div class="row moviebar"><button id="movPlay" class="soft"></button><input type="range" id="scrub" min="0" value="0" max="5000" aria-label="Preview time in milliseconds"><span id="timecode">0.0 / 5s</span></div><div id="filmHelp" aria-live="polite"></div></div><div class="stack movTools"><div class="line"><h3>Choose a motion</h3><span class="movieBadge">5 seconds</span></div><div class="movChoices">'+modes.map(([v,name,icon])=>'<button class="soft" data-movie="'+v+'">'+ic(icon)+name+'</button>').join('')+'</div><div id="motionEdit" class="stack" hidden>'+toggle('recede','Get smaller in the distance',false)+'<div class="row">'+btn('redraw','Start over','RefreshCcw','soft grow')+btn('reroute','New path','Pencil','soft grow')+'</div></div>'+range('power','Motion strength',94,120,35)+'<div class="row movieSave"><select aria-label="Animation format" id="movFormat">'+(supportsMP4?'<option value="mp4">MP4</option>':'')+'<option value="gif">GIF</option></select>'+btn('renderClip','Create clip','PlayFilm','primary grow')+'</div><p class="movNote">Made on this device. Your painting stays editable.</p></div><div class="stack movExport" hidden><h3 id="movStatus" role="status">Creating your clip…</h3><progress id="movProgress" max="100" value="0"></progress><div class="stack" id="movReady"></div>'+btn('editClip','Cancel','X')+'</div></div>','wide movieDialog')
+    dialog('Animate artwork','<div class="cinema"><div class="stack filmstage"><div class="filmFrame"><canvas aria-label="Animation preview" id="mov"></canvas><div id="movResult" hidden></div></div><div class="row moviebar"><button id="movPlay" class="soft"></button><input type="range" id="scrub" min="0" value="0" max="5000" aria-label="Preview time in milliseconds"><span id="timecode">0.0 / 5s</span></div><div id="filmHelp" aria-live="polite"></div></div><div class="stack movTools"><div class="line"><h3>Choose a motion</h3><span class="movieBadge">5 seconds</span></div><div class="movChoices">'+modes.map(([v,name,icon])=>'<button class="soft" data-movie="'+v+'">'+ic(icon)+'<span>'+name+'</span></button>').join('')+'</div><div id="motionEdit" class="stack" hidden>'+toggle('recede','Get smaller in the distance',false)+'<div class="row">'+btn('redraw','Start over','RefreshCcw','soft grow')+btn('reroute','New path','Pencil','soft grow')+'</div></div>'+range('power','Motion strength',94,120,35)+'<div class="row movieSave"><select aria-label="Animation format" id="movFormat">'+(supportsMP4?'<option value="mp4">MP4</option>':'')+'<option value="gif">GIF</option></select>'+btn('renderClip','Create clip','PlayFilm','primary grow')+'</div><p class="movNote">Made on this device. Your painting stays editable.</p></div><div class="stack movExport" hidden><h3 id="movStatus" role="status">Creating your clip…</h3><progress id="movProgress" max="100" value="0"></progress><div class="stack" id="movReady"></div>'+btn('editClip','Cancel','X')+'</div></div>','wide movieDialog')
     const c=$('mov'),play=$('movPlay'),slider=$('scrub'),msg=$('filmHelp'),renderButton=$('renderClip'),options=content.querySelector('.movTools'),savePane=content.querySelector('.movExport'),player=$('movResult'),moviebar=content.querySelector('.moviebar')
     c.width=w;c.height=h
     const descriptions={line0:'Watch the flippers as your turtle swims past the coral.',water:'Your turtle swims up through shafts of sunlight.',hike:'Follow the pencil as the artist sketches by the lake.',line19:'The pencil leaves a new line in the mountain journal.',meadow:'Watch the painted butterfly lift off above the fox.',line18:'A breeze scatters petals as the dog wags its tail.',zoom:'Tap the picture to choose where the camera moves in.',butterfly:'A butterfly flies across your artwork.',petals:'Rose petals ride a gentle breeze.',lights:'Little lights drift up through the scene.',bubbles:'Bubbles rise through blue water and shifting light.',snow:'Snowflakes fall at different depths.'}
@@ -542,7 +542,7 @@ const SketchMovie=(()=>{
       $('motionEdit').hidden=mode!=='move'
       $('reroute').disabled=!selection.outline?.length
       c.classList.toggle('interactive',block||mode==='zoom')
-      msg.textContent=phase==='circle'?'1 of 2 · Draw a loop around the part you want to move.':phase==='path'?'2 of 2 · Drag from the purple dot to draw its path.':mode==='move'?'Follow your path in the preview. Use New path to try again.':descriptions[mode]
+      msg.textContent=phase==='circle'?'1 of 2 · Loop around a part, or drag diagonally to select an oval.':phase==='path'?'2 of 2 · Drag from the purple dot to draw its path.':mode==='move'?'Follow your path in the preview. Use New path to try again.':descriptions[mode]
     }
     function redrawEditor(){
       let g=ctx(c);g.drawImage(source,0,0)
@@ -613,7 +613,10 @@ const SketchMovie=(()=>{
           let [a,b]=points[(n+1)%points.length]
           x=min(x,i);y=min(y,j);u=max(u,i);v=max(v,j);area+=i*b-j*a
         })
-        if(abs(area)<w*h*.001){redrawEditor();msg.textContent='Make a slightly larger loop around the subject.';return}
+        if((u-x)*(v-y)<w*h*.00055){redrawEditor();msg.textContent='Make a slightly larger loop around the subject.';return}
+        if(abs(area)<.16*(u-x)*(v-y)){
+          points=Array.from({length:72},(_,i)=>[(u+x)/2+cos(tau*i/72)*(u-x)/2,(v+y)/2+sin(tau*i/72)*(v-y)/2])
+        }
         selection.center=[(u+x)/2,(v+y)/2];selection.outline=points
         phase='path';updateEditor();redrawEditor()
       }else{
@@ -693,7 +696,7 @@ const SketchMovie=(()=>{
     }
     change(mode)
   }
-  return {open}
+  return {open,has:key=>Object.hasOwn(rigs,key)}
 })()
 icons.PlayFilm='<path d="M7 4.5v15L20 12Z"/>'
 icons.PauseFilm='<path d="M8 5v14m8-14v14" stroke-width="3.6"/>'

@@ -362,7 +362,7 @@ function tile(index,file,title,photo=false){
 }
 function library(filter='All'){
   let items=[...studies,...lineNames.map((s,i)=>['line'+i,s,categories[i]]),['meadow','Fox in Bloom','Animals Plants']]
-  dialog('Outlines & studies','<div class="row">'+['All','Pencil studies','Animals','People','Plants','Food','Landscapes','Photos'].map(x=>'<button class="chip '+(x===filter?'active':'')+'" data-filter="'+x+'">'+x+'</button>').join('')+'</div><div id="choices" class="grid">'+(filter==='Photos'?refs.map((name,i)=>tile(i,'ref'+i,name,true)).join(''):items.map(([f,n,c],i)=>filter==='All'||filter==='Pencil studies'&&i<4||c.includes(filter)?tile(i,f,n):'').join(''))+'</div>','wide')
+  dialog('Outlines & studies','<div class="row">'+['All','Animated','Pencil studies','Animals','People','Plants','Food','Landscapes','Photos'].map(x=>'<button class="chip '+(x===filter?'active':'')+'" data-filter="'+x+'">'+(x==='Animated'?ic('PlayFilm'):'')+x+'</button>').join('')+'</div>'+(filter==='Animated'?'<p>Pick a picture to paint, then tap Animate to see its special movement.</p>':'')+'<div id="choices" class="grid">'+(filter==='Photos'?refs.map((name,i)=>tile(i,'ref'+i,name,true)).join(''):items.map(([f,n,c],i)=>filter==='All'||filter==='Animated'&&SketchMovie.has(f)||filter==='Pencil studies'&&i<4||c.includes(filter)?tile(i,f,n):'').join(''))+'</div>','wide')
   content.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>library(b.dataset.filter))
   on('choices',async e=>{
     let item=e.target.closest('[data-item]');if(!item)return
