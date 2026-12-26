@@ -201,7 +201,7 @@ function cursor(e){
 }
 function chooseAt(pt){
   let data=screen.getImageData(Math.floor(pt.x),Math.floor(pt.y),1,1).data
-  picking=false;choose(hex(...data));toast('Color picked')
+  picking=false;choose(hex(...data));if(tool!=='blend')toast('Color picked')
 }
 space.onpointerdown=e=>{
   if(!art||switching||penDown&&e.pointerType!=='pen'||e.button===2)return
@@ -271,7 +271,12 @@ function hideInspector(){$('inspector').classList.remove('pop')}
 on('quick',()=>$('inspector').classList.toggle('pop'))
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#inspector,#quick,dialog'))hideInspector()})
 function recentColor(){if(tool==='erase'||tool==='blend')return;recent=[color,...recent.filter(c=>c!==color)].slice(0,8);set('recent',recent)}
-function choose(v){color=v.toLowerCase();set('color',color);if(['erase','blend','light','shadow'].includes(tool))tool='water';hand=picking=false;refresh()}
+function choose(v){
+  color=v.toLowerCase();set('color',color)
+  if(['erase','light','shadow'].includes(tool))tool='water'
+  hand=picking=false;refresh()
+  if(tool==='blend')toast('Still blending · Color ready for your next brush')
+}
 function setTool(k){hand=picking=false;tool=k;refresh();toast(brushes[k][0]);closeModal()}
 function swatches(list,chosen=color){
   return list.map(c=>'<button class="swatch" aria-label="Color '+c+'" data-color="'+c+'" aria-pressed="'+(chosen===c)+'" style="--pick:'+(c==='#ffffff'?'#a8a0c4':c)+'"><span style="background:'+c+(c==='#ffffff'?';outline:1px solid #dad5e6':'')+'">'+(chosen===c?ic('Check'):'')+'</span></button>').join('')
